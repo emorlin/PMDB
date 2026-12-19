@@ -115,6 +115,8 @@ export default function MatchMovieModal({ movie, onClose, onMatched }: Props) {
           tmdb_id: selected.tmdb_id,
           imdb_id: selected.imdb_id,
           imdb_rating: selected.imdb_rating,
+          // En manuell film som senare dykt upp på TMDB blir en vanlig film.
+          is_manual: false,
         },
         token,
       )

@@ -6,6 +6,7 @@ import { addMovie } from '../lib/movies'
 import { listLocations } from '../lib/locations'
 import { useTmdbSearch } from '../hooks/useTmdbSearch'
 import TmdbSearchBox from './TmdbSearchBox'
+import ManualMovieForm from './ManualMovieForm'
 import type { Movie } from '../types/movie'
 import type { Location } from '../types/location'
 
@@ -32,6 +33,7 @@ export default function AddMovieModal({ onClose, onAdded }: Props) {
   const [query, setQuery] = useState('')
   const [year, setYear] = useState('')
   const [selected, setSelected] = useState<Selected | null>(null)
+  const [manual, setManual] = useState(false)
   const [loadingDetails, setLoadingDetails] = useState(false)
   const [locations, setLocations] = useState<Location[]>([])
   const [locationId, setLocationId] = useState('')
@@ -42,7 +44,7 @@ export default function AddMovieModal({ onClose, onAdded }: Props) {
   const panelRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
 
-  const { results, loading: loadingResults, setResults } = useTmdbSearch(query, year, !selected, setError)
+  const { results, loading: loadingResults, setResults } = useTmdbSearch(query, year, !selected && !manual, setError)
 
   useEffect(() => {
     listLocations()
@@ -168,7 +170,20 @@ export default function AddMovieModal({ onClose, onAdded }: Props) {
           </button>
         </div>
 
-        {!selected && (
+        {manual && (
+          <ManualMovieForm
+            initialTitle={query}
+            initialYear={year}
+            locations={locations}
+            onCancel={() => setManual(false)}
+            onSaved={(movie) => {
+              onAdded(movie)
+              onClose()
+            }}
+          />
+        )}
+
+        {!selected && !manual && (
           <TmdbSearchBox
             idPrefix="movie"
             query={query}
@@ -180,6 +195,20 @@ export default function AddMovieModal({ onClose, onAdded }: Props) {
             onPick={pickResult}
             searchInputRef={searchInputRef}
           />
+        )}
+
+        {!selected && !manual && !loadingDetails && (
+          <button
+            type="button"
+            onClick={() => {
+              setError(null)
+              setResults([])
+              setManual(true)
+            }}
+            className="mt-3 text-xs text-text-muted underline hover:text-text"
+          >
+            Hittar du inte filmen? Lägg till manuellt
+          </button>
         )}
 
         {loadingDetails && (

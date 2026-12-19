@@ -17,6 +17,7 @@ export default function PosterGrid({ movies, emptyMessage = 'Inga filmer matchar
     setPosters({})
     Promise.all(
       movies.map(async (m) => {
+        if (m.is_manual) return [m.id, m.poster_url] as const
         if (m.tmdb_id == null) return [m.id, null] as const
         try {
           const d = await getMovieDetails(m.tmdb_id)

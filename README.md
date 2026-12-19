@@ -196,7 +196,7 @@ PMDB/
 │   ├── App.tsx                      # Routes
 │   └── main.tsx                     # ClerkProvider · ThemeProvider · MoviesProvider · BrowserRouter
 ├── supabase/
-│   ├── migrations/                  # 0001_init · 0002_locations · 0003_optional_tmdb
+│   ├── migrations/                  # 0001_init · 0002_locations · 0003_optional_tmdb · 0004_manual_movies
 │   ├── seed.sql                     # Testdata (16 filmer, 5 platser)
 │   ├── import_dvds.sql              # Engångsimport av riktig DVD-samling
 │   └── dedupe_movies.sql            # Städscript ifall importen råkar köras dubbelt
@@ -240,7 +240,7 @@ create index movies_title_idx on pmdb.movies (title);
 create unique index movies_user_tmdb_unique on pmdb.movies (user_id, tmdb_id);
 ```
 
-Byggs upp av tre migrationer i `supabase/migrations/`: `0001_init.sql` skapar schemat och `movies`, `0002_locations.sql` lägger till `locations` och byter `movies.location` (fri text) mot `location_id` (FK), `0003_optional_tmdb.sql` gör `tmdb_id`/`imdb_id` valfria så CSV-importerade filmer kan sparas utan TMDB-matchning. `movies_user_tmdb_unique` är fortfarande giltig med `tmdb_id = null`, eftersom Postgres unika index behandlar `NULL` som distinkta värden – flera omatchade filmer kan alltså samexistera.
+Byggs upp av tre migrationer i `supabase/migrations/`: `0001_init.sql` skapar schemat och `movies`, `0002_locations.sql` lägger till `locations` och byter `movies.location` (fri text) mot `location_id` (FK), `0003_optional_tmdb.sql` gör `tmdb_id`/`imdb_id` valfria så CSV-importerade filmer kan sparas utan TMDB-matchning, `0004_manual_movies.sql` lägger till `is_manual` samt `overview`/`poster_url`/`director`/`genre` för filmer som läggs till helt manuellt (de finns inte på TMDB och får därför ingen matchningsprompt). `movies_user_tmdb_unique` är fortfarande giltig med `tmdb_id = null`, eftersom Postgres unika index behandlar `NULL` som distinkta värden – flera omatchade filmer kan alltså samexistera.
 
 ### Två PostgREST-fallgropar bakom `listMovies()`/`compareMovies()`
 

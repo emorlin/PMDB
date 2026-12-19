@@ -5,23 +5,100 @@ import { parseBody } from './_lib/parseBody.js'
 
 const SELECT_WITH_LOCATION = '*, location:locations(name)'
 
+// poster_url renderas som <img src>, så bara http(s) släpps igenom –
+// inte t.ex. javascript:/data:-URL:er.
+function isValidPosterUrl(value: unknown): boolean {
+  if (value == null || value === '') return true
+  if (typeof value !== 'string') return false
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' || url.protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
 // Endast dessa fält får sättas via insert – hindrar klienten från att skicka
 // med t.ex. id/user_id/created_at och därmed styra kolumner den inte ska nå.
 function pickInsertFields(body: Record<string, unknown>) {
-  const { tmdb_id, imdb_id, title, year, runtime_minutes, my_rating, imdb_rating, location_id } = body
-  return { tmdb_id, imdb_id, title, year, runtime_minutes, my_rating, imdb_rating, location_id }
+  const {
+    tmdb_id,
+    imdb_id,
+    title,
+    year,
+    runtime_minutes,
+    my_rating,
+    imdb_rating,
+    location_id,
+    is_manual,
+    overview,
+    poster_url,
+    director,
+    genre,
+  } = body
+  return {
+    tmdb_id,
+    imdb_id,
+    title,
+    year,
+    runtime_minutes,
+    my_rating,
+    imdb_rating,
+    location_id,
+    is_manual,
+    overview,
+    poster_url,
+    director,
+    genre,
+  }
 }
 
-// Smalare whitelist för uppdatering – matchar de fält appen faktiskt
-// redigerar (titel/rating/plats vid "Redigera", tmdb/imdb-fält vid TMDB-matchning).
+// Whitelist för uppdatering – matchar de fält appen faktiskt redigerar
+// (titel/rating/plats vid "Redigera", plus år/speltid/handling/poster/regissör/
+// genre för manuella filmer, och tmdb/imdb-fält vid TMDB-matchning).
 function pickUpdateFields(body: Record<string, unknown>) {
-  const { title, tmdb_id, imdb_id, imdb_rating, my_rating, location_id } = body
-  return { title, tmdb_id, imdb_id, imdb_rating, my_rating, location_id }
+  const {
+    title,
+    year,
+    runtime_minutes,
+    tmdb_id,
+    imdb_id,
+    imdb_rating,
+    my_rating,
+    location_id,
+    is_manual,
+    overview,
+    poster_url,
+    director,
+    genre,
+  } = body
+  return {
+    title,
+    year,
+    runtime_minutes,
+    tmdb_id,
+    imdb_id,
+    imdb_rating,
+    my_rating,
+    location_id,
+    is_manual,
+    overview,
+    poster_url,
+    director,
+    genre,
+  }
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const userId = await requireClerkAuth(req, res)
   if (!userId) return
+
+  if (req.method === 'POST' || req.method === 'PATCH') {
+    const body = parseBody(req)
+    if (!isValidPosterUrl(body.poster_url)) {
+      return res.status(400).json({ error: 'Poster-URL måste börja med http:// eller https://' })
+    }
+  }
 
   if (req.method === 'POST') {
     const { data, error } = await supabase

@@ -16,6 +16,17 @@ function formatRuntime(min: number | null) {
   return `${h}h ${m.toString().padStart(2, '0')}min`
 }
 
+// Importerade filmer utan TMDB-koppling ska matchas – manuellt tillagda
+// finns inte på TMDB, så där vore en automatisk matchningsprompt bara i vägen.
+function needsMatch(movie: Movie) {
+  return movie.tmdb_id == null && !movie.is_manual
+}
+
+function toIntOrNull(value: string): number | null {
+  const n = parseInt(value, 10)
+  return Number.isFinite(n) ? n : null
+}
+
 export default function MovieDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -33,6 +44,13 @@ export default function MovieDetailPage() {
   const [saving, setSaving] = useState(false)
   const [editError, setEditError] = useState<string | null>(null)
   const [showMatchModal, setShowMatchModal] = useState(false)
+  // Extra redigerbara fält för manuella filmer (för TMDB-filmer kommer de från TMDB).
+  const [editYear, setEditYear] = useState('')
+  const [editRuntime, setEditRuntime] = useState('')
+  const [editDirector, setEditDirector] = useState('')
+  const [editGenre, setEditGenre] = useState('')
+  const [editPosterUrl, setEditPosterUrl] = useState('')
+  const [editOverview, setEditOverview] = useState('')
 
   useEffect(() => {
     listLocations()
@@ -52,7 +70,7 @@ export default function MovieDetailPage() {
     const cached = cachedMovies.find((m) => m.id === id)
     if (cached) {
       setMovie(cached)
-      setShowMatchModal(cached.tmdb_id == null && isSignedIn === true)
+      setShowMatchModal(needsMatch(cached) && isSignedIn === true)
       setLoading(false)
       return
     }
@@ -61,7 +79,7 @@ export default function MovieDetailPage() {
     getMovie(id)
       .then((m) => {
         setMovie(m)
-        setShowMatchModal(m.tmdb_id == null && isSignedIn === true)
+        setShowMatchModal(needsMatch(m) && isSignedIn === true)
       })
       .catch((e) => setError((e as Error).message))
       .finally(() => setLoading(false))
@@ -100,6 +118,12 @@ export default function MovieDetailPage() {
     setEditTitle(movie.title)
     setEditRating(movie.my_rating?.toString() ?? '')
     setEditLocationId(movie.location_id ?? '')
+    setEditYear(movie.year?.toString() ?? '')
+    setEditRuntime(movie.runtime_minutes?.toString() ?? '')
+    setEditDirector(movie.director ?? '')
+    setEditGenre(movie.genre ?? '')
+    setEditPosterUrl(movie.poster_url ?? '')
+    setEditOverview(movie.overview ?? '')
     setEditing(true)
   }
 
@@ -121,6 +145,14 @@ export default function MovieDetailPage() {
           title: trimmedTitle,
           my_rating: editRating ? parseInt(editRating, 10) : null,
           location_id: editLocationId || null,
+          ...(movie.is_manual && {
+            year: toIntOrNull(editYear),
+            runtime_minutes: toIntOrNull(editRuntime),
+            director: editDirector.trim() || null,
+            genre: editGenre.trim() || null,
+            poster_url: editPosterUrl.trim() || null,
+            overview: editOverview.trim() || null,
+          }),
         },
         token,
       )
@@ -148,16 +180,26 @@ export default function MovieDetailPage() {
     )
   if (!movie) return null
 
-  const director = tmdb?.credits.crew.find((c) => c.job === 'Director')
-  const cast = tmdb?.credits.cast.slice(0, 6) ?? []
+  // Manuella filmer har egna fält; övriga hämtar dem live från TMDB.
+  const directorName = movie.is_manual
+    ? movie.director
+    : tmdb?.credits.crew.find((c) => c.job === 'Director')?.name
+  const cast = movie.is_manual ? [] : (tmdb?.credits.cast.slice(0, 6) ?? [])
+  const poster = movie.is_manual ? movie.poster_url : tmdb ? posterUrl(tmdb.poster_path) : null
+  const genreText = movie.is_manual
+    ? movie.genre
+    : tmdb && tmdb.genres.length > 0
+      ? tmdb.genres.map((g) => g.name).join(', ')
+      : null
+  const overview = movie.is_manual ? movie.overview : tmdb?.overview
 
   return (
     <div>
       <div className="flex flex-col sm:flex-row gap-4 sm:gap-6">
         <div className="w-36 h-52 mx-auto sm:mx-0 shrink-0 bg-surface-2 rounded-lg border border-border overflow-hidden flex items-center justify-center">
-          {tmdb && posterUrl(tmdb.poster_path) ? (
+          {poster ? (
             <img
-              src={posterUrl(tmdb.poster_path)!}
+              src={poster}
               alt={movie.title}
               className="w-full h-full object-cover"
             />
@@ -169,11 +211,15 @@ export default function MovieDetailPage() {
           <h1 className="text-2xl font-medium">{movie.title}</h1>
           <div className="text-sm text-text-muted mt-1 mb-3">
             {movie.year ?? '–'} · {formatRuntime(movie.runtime_minutes)}
-            {tmdb && tmdb.genres.length > 0 && ' · ' + tmdb.genres.map((g) => g.name).join(', ')}
+            {genreText && ' · ' + genreText}
           </div>
           {movie.tmdb_id == null && (
             <div className="flex items-center gap-2 flex-wrap text-xs text-text-muted bg-surface-2 border border-border rounded-md px-2 py-1.5 mb-3">
-              <span>Inte matchad mot TMDB ännu – handling, skådespelare och genre saknas.</span>
+              <span>
+                {movie.is_manual
+                  ? 'Manuellt tillagd film – informationen är ifylld för hand.'
+                  : 'Inte matchad mot TMDB ännu – handling, skådespelare och genre saknas.'}
+              </span>
               <SignedIn>
                 <button
                   onClick={() => setShowMatchModal(true)}
@@ -204,6 +250,88 @@ export default function MovieDetailPage() {
                   className="w-full max-w-sm rounded-md bg-surface-2 border border-border px-2 py-1.5 text-base focus:border-accent"
                 />
               </div>
+              {movie.is_manual && (
+                <div className="grid grid-cols-2 gap-3 max-w-lg mb-3">
+                  <div>
+                    <label htmlFor="edit-year" className="block text-xs text-text-muted mb-1">
+                      År
+                    </label>
+                    <input
+                      id="edit-year"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={editYear}
+                      onChange={(e) => setEditYear(e.target.value.replace(/\D/g, ''))}
+                      className="w-full rounded-md bg-surface-2 border border-border px-2 py-1.5 text-base focus:border-accent"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="edit-runtime" className="block text-xs text-text-muted mb-1">
+                      Speltid (min)
+                    </label>
+                    <input
+                      id="edit-runtime"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={editRuntime}
+                      onChange={(e) => setEditRuntime(e.target.value.replace(/\D/g, ''))}
+                      className="w-full rounded-md bg-surface-2 border border-border px-2 py-1.5 text-base focus:border-accent"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="edit-director" className="block text-xs text-text-muted mb-1">
+                      Regissör
+                    </label>
+                    <input
+                      id="edit-director"
+                      type="text"
+                      value={editDirector}
+                      onChange={(e) => setEditDirector(e.target.value)}
+                      className="w-full rounded-md bg-surface-2 border border-border px-2 py-1.5 text-base focus:border-accent"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="edit-genre" className="block text-xs text-text-muted mb-1">
+                      Genre
+                    </label>
+                    <input
+                      id="edit-genre"
+                      type="text"
+                      value={editGenre}
+                      onChange={(e) => setEditGenre(e.target.value)}
+                      className="w-full rounded-md bg-surface-2 border border-border px-2 py-1.5 text-base focus:border-accent"
+                    />
+                  </div>
+                  <div className="col-span-2">
+                    <label htmlFor="edit-poster" className="block text-xs text-text-muted mb-1">
+                      Poster-URL
+                    </label>
+                    <input
+                      id="edit-poster"
+                      type="url"
+                      inputMode="url"
+                      placeholder="https://..."
+                      value={editPosterUrl}
+                      onChange={(e) => setEditPosterUrl(e.target.value)}
+                      className="w-full rounded-md bg-surface-2 border border-border px-2 py-1.5 text-base focus:border-accent"
+                    />
+                  </div>
+                  <div className="col-span-2">
+                    <label htmlFor="edit-overview" className="block text-xs text-text-muted mb-1">
+                      Handling
+                    </label>
+                    <textarea
+                      id="edit-overview"
+                      rows={4}
+                      value={editOverview}
+                      onChange={(e) => setEditOverview(e.target.value)}
+                      className="w-full rounded-md bg-surface-2 border border-border px-2 py-1.5 text-base focus:border-accent"
+                    />
+                  </div>
+                </div>
+              )}
               <div className="flex flex-wrap gap-3 items-end">
                 <div>
                   <label htmlFor="edit-rating" className="block text-xs text-text-muted mb-1">
@@ -270,19 +398,21 @@ export default function MovieDetailPage() {
             </div>
           )}
 
-          {tmdb?.overview && (
-            <p className="text-sm text-text-muted max-w-lg leading-relaxed">{tmdb.overview}</p>
+          {!(editing && movie.is_manual) && overview && (
+            <p className="text-sm text-text-muted max-w-lg leading-relaxed whitespace-pre-line">{overview}</p>
           )}
         </div>
       </div>
 
-      {(director || cast.length > 0) && (
+      {(directorName || cast.length > 0) && (
         <div className="mt-5 pt-4 border-t border-border">
-          <div className="text-xs text-text-muted mb-2">Skådespelare & regissör</div>
+          <div className="text-xs text-text-muted mb-2">
+            {cast.length > 0 ? 'Skådespelare & regissör' : 'Regissör'}
+          </div>
           <div className="flex flex-wrap gap-2">
-            {director && (
+            {directorName && (
               <span className="rounded-full border border-border px-3 py-1 text-xs">
-                Regissör: {director.name}
+                Regissör: {directorName}
               </span>
             )}
             {cast.map((c) => (
