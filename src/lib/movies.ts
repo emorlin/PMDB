@@ -67,6 +67,18 @@ export function compareMovies(a: Movie, b: Movie, sort: SortColumn, dir: SortDir
   return dirMultiplier * ((av as number) - (bv as number))
 }
 
+// Tolkar en handskriven IMDb-rating. Tillåter svenskt decimalkomma ("7,4") och
+// avrundar till en decimal, som kolumnen numeric(3, 1). Tomt fält ger null.
+export function parseImdbRating(value: string): number | null {
+  const trimmed = value.trim().replace(',', '.')
+  if (!trimmed) return null
+  const n = Number(trimmed)
+  if (!Number.isFinite(n) || n < 1 || n > 10) {
+    throw new Error('IMDb-rating måste vara ett tal mellan 1 och 10, t.ex. 7,4.')
+  }
+  return Math.round(n * 10) / 10
+}
+
 export async function getMovie(id: string): Promise<Movie> {
   const { data, error } = await supabase
     .from('movies')

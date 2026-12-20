@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useAuth } from '@clerk/clerk-react'
-import { addMovie } from '../lib/movies'
+import { addMovie, parseImdbRating } from '../lib/movies'
 import type { Movie } from '../types/movie'
 import type { Location } from '../types/location'
 
@@ -34,6 +34,7 @@ export default function ManualMovieForm({ initialTitle, initialYear, locations, 
   const [overview, setOverview] = useState('')
   const [locationId, setLocationId] = useState('')
   const [myRating, setMyRating] = useState('')
+  const [imdbRating, setImdbRating] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -55,7 +56,7 @@ export default function ManualMovieForm({ initialTitle, initialYear, locations, 
           title: trimmedTitle,
           year: toIntOrNull(year),
           runtime_minutes: toIntOrNull(runtime),
-          imdb_rating: null,
+          imdb_rating: parseImdbRating(imdbRating),
           my_rating: toIntOrNull(myRating),
           location_id: locationId || null,
           is_manual: true,
@@ -184,7 +185,7 @@ export default function ManualMovieForm({ initialTitle, initialYear, locations, 
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <div>
+        <div className="col-span-2">
           <label htmlFor="manual-location" className="block text-xs text-text-muted mb-1">
             Plats
           </label>
@@ -214,6 +215,21 @@ export default function ManualMovieForm({ initialTitle, initialYear, locations, 
             max={10}
             value={myRating}
             onChange={(e) => setMyRating(e.target.value)}
+            className={inputClass}
+          />
+        </div>
+        <div>
+          <label htmlFor="manual-imdb-rating" className="block text-xs text-text-muted mb-1">
+            IMDb-rating
+          </label>
+          <input
+            id="manual-imdb-rating"
+            type="text"
+            inputMode="decimal"
+            maxLength={4}
+            placeholder="t.ex. 7,4"
+            value={imdbRating}
+            onChange={(e) => setImdbRating(e.target.value)}
             className={inputClass}
           />
         </div>

@@ -18,6 +18,10 @@ const FEATURES = [
     text: 'Sök upp filmen på TMDB – år, speltid och IMDb-betyg fylls i automatiskt. Många titlar ger tusentals träffar, så skriv gärna in filmens år bredvid sökrutan för att smalna ner listan. Du väljer bara plats och din egen rating. Kräver inloggning.',
   },
   {
+    title: 'Lägg till manuellt',
+    text: 'Finns filmen inte på TMDB går den att lägga in för hand via länken under sökrutan. Bara titeln är obligatorisk – år, speltid, regissör, genre, poster (som bildadress), handling, plats, egen rating och IMDb-rating är valfria och går att ändra i efterhand. Dyker filmen upp på TMDB senare kan den matchas från sin sida. Kräver inloggning.',
+  },
+  {
     title: 'Matcha mot TMDB',
     text: 'Äldre filmer som saknar TMDB-koppling går att matcha i efterhand direkt från filmens sida, så poster och handling dyker upp. Samma årtal-fält som vid tillägg hjälper till att hitta rätt bland vanliga titlar. Kräver inloggning.',
   },
@@ -38,7 +42,7 @@ export default function AboutPage() {
       <p className="text-sm text-text-muted leading-relaxed mb-6">
         PMDB är en personlig katalog över min fysiska filmsamling – DVD och Blu-ray. Appen håller
         koll på var varje film står, vad jag själv tyckte om den och vad IMDb tycker. Poster,
-        handling, skådespelare och genre visas alltid live från{' '}
+        handling, skådespelare och genre visas live från{' '}
         <a
           href="https://www.themoviedb.org"
           target="_blank"
@@ -47,7 +51,7 @@ export default function AboutPage() {
         >
           TMDB
         </a>
-        , så informationen är aldrig inaktuell.
+        , så informationen är aldrig inaktuell. Filmer som saknas där kan läggas in för hand.
       </p>
 
       <section className="mb-6">

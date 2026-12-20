@@ -39,7 +39,7 @@
 
 ## Vad är PMDB?
 
-PMDB är en personlig katalog över en fysisk filmsamling (DVD/Blu-ray): vilken hylla eller låda varje film står i, vad man själv tyckte om den, och vad IMDb tycker. Istället för att lagra filmdata i databasen – poster, handling, skådespelare, genre – hämtas det alltid **live från TMDB** när en film visas, så samlingen aldrig blir inaktuell eller kräver underhåll när TMDB uppdaterar sina uppgifter.
+PMDB är en personlig katalog över en fysisk filmsamling (DVD/Blu-ray): vilken hylla eller låda varje film står i, vad man själv tyckte om den, och vad IMDb tycker. Istället för att lagra filmdata i databasen – poster, handling, skådespelare, genre – hämtas det alltid **live från TMDB** när en film visas, så samlingen aldrig blir inaktuell eller kräver underhåll när TMDB uppdaterar sina uppgifter. Undantaget är filmer som inte finns på TMDB: de läggs in helt manuellt, och då sparas uppgifterna i databasen.
 
 Byggd som ett litet, fokuserat projekt: en användare, en samling, inget cachningslager för filmdata, och en tunn serverless-proxy vars enda jobb är att hålla TMDB- och OMDb-nycklarna borta från klienten.
 
@@ -50,9 +50,10 @@ Byggd som ett litet, fokuserat projekt: en användare, en samling, inget cachnin
 | Funktion | Beskrivning |
 |---|---|
 | **Tabellvy** | Startsida: Titel, År, Rating, IMDb-rating, Tid, Placering, Tillagd – sorterbara kolumner (klick eller tangentbord). Realtidssökning på titel, "endast osedda"-filter, och statistikrutor (antal sedda / antal osedda / nya sen sist). Blir en kortlista med egen sorteringskontroll under `md`-brytpunkten |
-| **Detaljsida** | Poster, handling, skådespelare, regissör och genre hämtas alltid live från TMDB (aldrig cachat i databasen). Egen rating, IMDb-rating och placering visas/redigeras, med redigera- och ta bort-funktion (kräver inloggning) |
+| **Detaljsida** | Poster, handling, skådespelare, regissör och genre hämtas live från TMDB (aldrig cachat i databasen) – för manuellt tillagda filmer visas istället de egna uppgifterna. Egen rating, IMDb-rating och placering visas/redigeras, med redigera- och ta bort-funktion (kräver inloggning) |
 | **Lägg till film** | Sökmodal mot TMDB, autofyller år/speltid/IMDb-rating; plats och egen rating (1–10) fylls i manuellt. Ett valfritt årtal-fält smalnar ner TMDB-sökningen (`primary_release_year`) – användbart för vanliga titlar med tusentals träffar. Man hamnar direkt på filmens detaljsida efter tillägg. Kräver inloggning |
-| **Matcha mot TMDB i efterhand** | Filmer utan `tmdb_id` (t.ex. CSV-importerade) öppnar automatiskt en sökmodal på detaljsidan så de kan kopplas till TMDB/IMDb senare – utan att röra egen rating eller plats. Samma årtal-filter som ovan, förifyllt med filmens egna år om det finns. Kräver inloggning |
+| **Lägg till manuellt** | För filmer som saknas på TMDB: länken "Hittar du inte filmen? Lägg till manuellt" i sökmodalen öppnar ett formulär med titel (obligatorisk), år, speltid, regissör, genre, poster-URL (http/https), handling, plats, egen rating och IMDb-rating (1–10, decimalkomma eller punkt). Alla fält går att redigera på detaljsidan. Filmen får ingen automatisk matchningsprompt, men kan matchas mot TMDB senare och blir då en vanlig film. Kräver inloggning |
+| **Matcha mot TMDB i efterhand** | Filmer utan `tmdb_id` (t.ex. CSV-importerade, men inte manuellt tillagda) öppnar automatiskt en sökmodal på detaljsidan så de kan kopplas till TMDB/IMDb senare – utan att röra egen rating eller plats. Samma årtal-filter som ovan, förifyllt med filmens egna år om det finns. Kräver inloggning |
 | **Upptäck-vy** | Rutnät av den egna samlingen (inte nya filmer att köpa, och inte filmer i Önskelistan): bokstavsfilter (horisontell A–Ö-rad på desktop, dropdown på mobil), "endast osedda"-filter, slumpknapp, klassisk sidpaginering (48/sida). Bokstav och sidnummer ligger i URL:en (`?letter=B&page=2`) – delbart och webbläsarhistorik fungerar |
 | **Önskelista-vy** | Rutnät (samma `PosterGrid` som Upptäck) + bokstavsfilter över filmer vars plats heter exakt "Önskelista" – skapa platsen under Inställningar och sätt dit filmer för att de ska dyka upp här. Visas varken i Tabellvyn, Upptäck-vyn eller Sedda/Osedda-räknarna |
 | **Inställningar** | Ljust/mörkt tema (sparas i `localStorage`, synligt för alla). Export av hela samlingen till en `.xlsx`-fil, öppet för alla. Platshanteringen – lägg till, byta namn, ta bort (blockeras om platsen används av en film) – är helt dold tills man loggar in, inte bara knapparna |
@@ -118,7 +119,7 @@ Ingen tredjeparts server-state-cache (t.ex. React Query) används – filmlistan
 1. `MoviesProvider`s cache slås upp på `id` – nästan alltid en träff, eftersom man kom dit via en rad i tabellen/rutnätet. Inget nytt DB-anrop krävs då.
 2. Är filmen inte i cachen än (t.ex. en direktlänk innan hela samlingen hunnit laddas) hämtas den enskilt via `getMovie(id)`
 3. Finns `tmdb_id`: `getMovieDetails()` hämtar poster/handling/skådespelare/genre **live** från TMDB via proxyn, varje gång sidan visas – ingenting cachas i databasen
-4. Saknas `tmdb_id`: `MatchMovieModal` öppnas automatiskt så filmen kan matchas mot TMDB (se [eget avsnitt](#importera-befintlig-samling--matcha-mot-tmdb))
+4. Saknas `tmdb_id` och filmen inte är manuellt tillagd (`is_manual`): `MatchMovieModal` öppnas automatiskt så filmen kan matchas mot TMDB (se [eget avsnitt](#importera-befintlig-samling--matcha-mot-tmdb))
 
 ### Cachning av filmlistan
 
@@ -161,6 +162,7 @@ PMDB/
 ├── src/
 │   ├── components/
 │   │   ├── AddMovieModal.tsx        # Sök + lägg till ny film (dialog, fokusfälla)
+│   │   ├── ManualMovieForm.tsx      # Formulär i AddMovieModal för filmer som saknas på TMDB
 │   │   ├── MatchMovieModal.tsx      # Matcha en befintlig film mot TMDB i efterhand
 │   │   ├── TmdbSearchBox.tsx        # Delad sök+år-fält + resultatlista, används av båda modalerna ovan
 │   │   ├── AppLayout.tsx            # Header, nav, inloggningsknapp, footer, <Outlet />
@@ -233,6 +235,11 @@ create table pmdb.movies (
   my_rating        integer check (my_rating between 1 and 10),
   imdb_rating      numeric(3, 1),
   location_id      uuid references pmdb.locations(id),
+  is_manual        boolean not null default false, -- manuellt tillagd, finns inte på TMDB
+  overview         text,                  -- de här fyra används bara för manuella filmer
+  poster_url       text,
+  director         text,
+  genre            text,
   created_at       timestamptz not null default now()
 );
 
@@ -240,7 +247,7 @@ create index movies_title_idx on pmdb.movies (title);
 create unique index movies_user_tmdb_unique on pmdb.movies (user_id, tmdb_id);
 ```
 
-Byggs upp av tre migrationer i `supabase/migrations/`: `0001_init.sql` skapar schemat och `movies`, `0002_locations.sql` lägger till `locations` och byter `movies.location` (fri text) mot `location_id` (FK), `0003_optional_tmdb.sql` gör `tmdb_id`/`imdb_id` valfria så CSV-importerade filmer kan sparas utan TMDB-matchning, `0004_manual_movies.sql` lägger till `is_manual` samt `overview`/`poster_url`/`director`/`genre` för filmer som läggs till helt manuellt (de finns inte på TMDB och får därför ingen matchningsprompt). `movies_user_tmdb_unique` är fortfarande giltig med `tmdb_id = null`, eftersom Postgres unika index behandlar `NULL` som distinkta värden – flera omatchade filmer kan alltså samexistera.
+Byggs upp av fyra migrationer i `supabase/migrations/`: `0001_init.sql` skapar schemat och `movies`, `0002_locations.sql` lägger till `locations` och byter `movies.location` (fri text) mot `location_id` (FK), `0003_optional_tmdb.sql` gör `tmdb_id`/`imdb_id` valfria så CSV-importerade filmer kan sparas utan TMDB-matchning, `0004_manual_movies.sql` lägger till `is_manual` samt `overview`/`poster_url`/`director`/`genre` för filmer som läggs till helt manuellt (de finns inte på TMDB och får därför ingen matchningsprompt). `movies_user_tmdb_unique` är fortfarande giltig med `tmdb_id = null`, eftersom Postgres unika index behandlar `NULL` som distinkta värden – flera omatchade filmer kan alltså samexistera.
 
 ### Två PostgREST-fallgropar bakom `listMovies()`/`compareMovies()`
 
@@ -366,7 +373,7 @@ Scriptet skapar även de platser som förekom i CSV:n, normaliserade så att ski
 
 ### Matcha äldre filmer mot TMDB i efterhand
 
-Så snart en film utan `tmdb_id` öppnas visas automatiskt en sökmodal (`MatchMovieModal`) med titeln förifylld. Användaren väljer rätt träff i listan, appen hämtar filmens `tmdb_id`, `imdb_id` och (via OMDb) `imdb_rating`, och sparar dem på den befintliga raden – egen rating och plats rörs inte. Stängs modalen utan att en film väljs finns en **"Matcha mot TMDB"**-knapp kvar på sidan för att öppna den igen senare.
+Så snart en film utan `tmdb_id` öppnas (manuellt tillagda undantagna) visas automatiskt en sökmodal (`MatchMovieModal`) med titeln förifylld. Användaren väljer rätt träff i listan, appen hämtar filmens `tmdb_id`, `imdb_id` och (via OMDb) `imdb_rating`, och sparar dem på den befintliga raden – egen rating och plats rörs inte. Stängs modalen utan att en film väljs finns en **"Matcha mot TMDB"**-knapp kvar på sidan för att öppna den igen senare.
 
 ---
 
@@ -467,7 +474,7 @@ Localhost fungerar automatiskt för en Clerk-applikation i utvecklingsläge – 
 
 Filmsamlingen delar Supabase-projekt med andra appar (typiskt om kontot bara har ett fåtal projekt att tillgå). Alla tabeller ligger därför i ett eget Postgres-schema, `pmdb`, separat från `public` och andra scheman i samma databas.
 
-1. Öppna **SQL Editor** i Supabase-projektet och kör filerna i `supabase/migrations/` i nummerordning: `0001_init.sql` → `0002_locations.sql` → `0003_optional_tmdb.sql`. De skapar schemat `pmdb`, tabellerna `movies`/`locations`, samt de GRANTs som krävs för att PostgREST/anon-nyckeln ska nå ett schema utanför `public`.
+1. Öppna **SQL Editor** i Supabase-projektet och kör filerna i `supabase/migrations/` i nummerordning: `0001_init.sql` → `0002_locations.sql` → `0003_optional_tmdb.sql` → `0004_manual_movies.sql`. De skapar schemat `pmdb`, tabellerna `movies`/`locations`, samt de GRANTs som krävs för att PostgREST/anon-nyckeln ska nå ett schema utanför `public`.
 2. **Viktigt:** **Project Settings → API → Data API Settings → Exposed schemas** – lägg till `pmdb` (bara `public` är exponerat som standard). Utan detta steget svarar Supabase med ett schema-fel så fort appen försöker läsa eller skriva.
 3. (Valfritt, testdata) Kör `supabase/seed.sql` – 5 platser och 16 kända filmer med riktiga TMDB/IMDb-id:n, så poster/handling/skådespelare går att se direkt. Säker att köra flera gånger.
 4. Hämta nyckeln via **Connect**-knappen på projektsidan, eller **Settings → API Keys**:

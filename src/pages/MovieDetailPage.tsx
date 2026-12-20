@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth, SignedIn } from '@clerk/clerk-react'
-import { getMovie, deleteMovie, updateMovie } from '../lib/movies'
+import { getMovie, deleteMovie, updateMovie, parseImdbRating } from '../lib/movies'
 import { useMovies } from '../lib/movies-context'
 import { getMovieDetails, posterUrl, type TmdbMovieDetails } from '../lib/tmdb'
 import { listLocations } from '../lib/locations'
@@ -47,6 +47,7 @@ export default function MovieDetailPage() {
   // Extra redigerbara fält för manuella filmer (för TMDB-filmer kommer de från TMDB).
   const [editYear, setEditYear] = useState('')
   const [editRuntime, setEditRuntime] = useState('')
+  const [editImdbRating, setEditImdbRating] = useState('')
   const [editDirector, setEditDirector] = useState('')
   const [editGenre, setEditGenre] = useState('')
   const [editPosterUrl, setEditPosterUrl] = useState('')
@@ -120,6 +121,7 @@ export default function MovieDetailPage() {
     setEditLocationId(movie.location_id ?? '')
     setEditYear(movie.year?.toString() ?? '')
     setEditRuntime(movie.runtime_minutes?.toString() ?? '')
+    setEditImdbRating(movie.imdb_rating?.toString().replace('.', ',') ?? '')
     setEditDirector(movie.director ?? '')
     setEditGenre(movie.genre ?? '')
     setEditPosterUrl(movie.poster_url ?? '')
@@ -148,6 +150,7 @@ export default function MovieDetailPage() {
           ...(movie.is_manual && {
             year: toIntOrNull(editYear),
             runtime_minutes: toIntOrNull(editRuntime),
+            imdb_rating: parseImdbRating(editImdbRating),
             director: editDirector.trim() || null,
             genre: editGenre.trim() || null,
             poster_url: editPosterUrl.trim() || null,
@@ -348,6 +351,23 @@ export default function MovieDetailPage() {
                     className="w-20 rounded-md bg-surface-2 border border-border px-2 py-1.5 text-base focus:border-accent"
                   />
                 </div>
+                {movie.is_manual && (
+                  <div>
+                    <label htmlFor="edit-imdb-rating" className="block text-xs text-text-muted mb-1">
+                      IMDb-rating
+                    </label>
+                    <input
+                      id="edit-imdb-rating"
+                      type="text"
+                      inputMode="decimal"
+                      maxLength={4}
+                      placeholder="t.ex. 7,4"
+                      value={editImdbRating}
+                      onChange={(e) => setEditImdbRating(e.target.value)}
+                      className="w-24 rounded-md bg-surface-2 border border-border px-2 py-1.5 text-base focus:border-accent"
+                    />
+                  </div>
+                )}
                 <div>
                   <label htmlFor="edit-location" className="block text-xs text-text-muted mb-1">
                     Placering
